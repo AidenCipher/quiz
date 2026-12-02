@@ -591,6 +591,101 @@ describe('message ordering', () => {
   });
 });
 
+describe('weak connections are never penalised', () => {
+  async function room(names = ['Ann', 'Bob']) {
+    const { stub, pin } = await makeGame({ questions: [mcq('Q1', 1, 30)] });
+    const host = await openHost(stub, pin);
+    const players: Client[] = [];
+    for (const n of names) players.push(await join(stub, n));
+    host.send({ t: 'start' });
+    await host.waitFor((m) => m.t === 'getready');
+    host.send({ t: 'skip' });
+    await Promise.all(players.map((p) => p.waitFor((m) => m.t === 'question')));
+    return { stub, host, players };
+  }
+  const rejoin = async (stub: DurableObjectStub, old: Client, nickname: string) => {
+    const c = await open(stub, 'role=player');
+    c.send({ t: 'join', nickname, avatar: 'f1-s1-e1-m1-a1-b1', playerId: old.playerId, token: old.token });
+    await c.waitFor((m) => m.t === 'joined' || m.t === 'question');
+    return c;
+  };
+  const flagsFor = (host: Client, nickname: string) =>
+    new Set(host.msgs.filter((m) => m.t === 'flag' && m.flag.nickname === nickname).map((m) => m.flag.id));
+
+  it('a long dropped connection is a private note for the host, not a flag', async () => {
+    const { stub, host, players } = await room();
+    const [ann, bob] = players as [Client, Client];
+    ann.close();
+    await sleep(3000);
+    await rejoin(stub, ann, 'Ann');
+    const note = await host.waitFor((m) => m.t === 'netNote');
+    expect(note.note).toMatchObject({ nickname: 'Ann', q: 0, roomWide: false });
+    expect(note.note.offlineMs).toBeGreaterThan(2500);
+    host.send({ t: 'skip' });
+    await host.waitFor((m) => m.t === 'reveal');
+    expect(flagsFor(host, 'Ann').size).toBe(0);
+    expect(bob.msgs.some((m) => m.t === 'netNote')).toBe(false); // never shown to other players
+  }, 15_000);
+
+  it('still catches a real app switch whose connection died in the background, and grades it once', async () => {
+    const { stub, host, players } = await room();
+    const [ann] = players as [Client];
+    ann.send({ t: 'presence', state: 'hidden' });
+    await sleep(300);
+    ann.close(); // the OS kills the socket while the app is in the background
+    await sleep(3000);
+    const back = await rejoin(stub, ann, 'Ann');
+    back.send({ t: 'presence', state: 'visible', awayMs: 3400 }); // queued on the phone, delivered after rejoin
+    await host.waitFor((m) => m.t === 'flag' && m.flag.nickname === 'Ann');
+    await sleep(500);
+    expect(flagsFor(host, 'Ann').size).toBe(1);
+  }, 15_000);
+
+  it('uses the phone’s own away time when queued presence reports arrive in a burst', async () => {
+    const { stub, host, players } = await room();
+    const [ann] = players as [Client];
+    await sleep(2800);
+    ann.close();
+    await sleep(500);
+    const back = await rejoin(stub, ann, 'Ann');
+    back.send({ t: 'presence', state: 'hidden' });
+    back.send({ t: 'presence', state: 'visible', awayMs: 3000 });
+    const f = await host.waitFor((m) => m.t === 'flag' && m.flag.nickname === 'Ann');
+    expect(f.flag.awayMs).toBeGreaterThanOrEqual(2900); // the server alone would have measured ~0 ms
+  }, 15_000);
+
+  it('flags a page the phone itself says was frozen, but not pings that merely arrived late', async () => {
+    const { host, players } = await room();
+    const [ann, bob] = players as [Client, Client];
+    ann.send({ t: 'ping', gap: 7200 }); // Ann's own timer skipped 7 s: the page was suspended
+    bob.send({ t: 'ping', gap: 2100 });
+    await sleep(6500); // Bob's next ping arrives very late (slow network), but his timer never skipped
+    bob.send({ t: 'ping', gap: 2300 });
+    await sleep(200);
+    host.send({ t: 'skip' });
+    await host.waitFor((m) => m.t === 'reveal');
+    expect(flagsFor(host, 'Ann').size).toBe(1);
+    expect(flagsFor(host, 'Bob').size).toBe(0);
+  }, 15_000);
+
+  it('marks drops that hit most of the room at once as the Wi-Fi', async () => {
+    const { stub, host, players } = await room(['Ann', 'Bob', 'Cy', 'Di']);
+    const [ann, bob, cy] = players as [Client, Client, Client];
+    ann.close();
+    bob.close();
+    cy.close();
+    await sleep(1500);
+    await rejoin(stub, ann, 'Ann');
+    await rejoin(stub, bob, 'Bob');
+    await rejoin(stub, cy, 'Cy');
+    await host.waitFor((m) => m.t === 'netNote' && m.note.nickname === 'Cy');
+    const notes = host.msgs.filter((m) => m.t === 'netNote');
+    expect(notes).toHaveLength(3);
+    expect(notes.every((m) => m.note.roomWide)).toBe(true);
+    expect(flagsFor(host, 'Ann').size + flagsFor(host, 'Bob').size + flagsFor(host, 'Cy').size).toBe(0);
+  }, 15_000);
+});
+
 describe('reconnect grace', () => {
   async function twoPlayersInQuestion() {
     const { stub, pin } = await makeGame({ questions: [mcq('Q1', 1, 30)] });

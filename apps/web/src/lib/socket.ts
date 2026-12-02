@@ -163,7 +163,13 @@ export class GameSocket {
   private sendNow(msg: ClientMsg): void {
     const data = JSON.stringify(msg);
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(data);
-    else if (msg.t !== 'ping' && msg.t !== 'presence') this.queue.push(data);
+    else if (msg.t === 'presence') {
+      // Presence is queued too, so an app switch made while offline is still reported after reconnecting
+      // (a dropped connection on its own is never penalised). Only the latest report matters: it carries the
+      // phone's own measure of how long it was away.
+      this.queue = this.queue.filter((q) => !q.startsWith('{"t":"presence"'));
+      this.queue.push(data);
+    } else if (msg.t !== 'ping') this.queue.push(data);
   }
 
   send(msg: ClientMsg): void {

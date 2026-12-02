@@ -149,6 +149,41 @@ test('a network blip during a question and a page refresh keep the same seat and
   await Promise.all([game.context, asha.context, bilal.context].map((c) => c.close()));
 });
 
+test('a long outage on weak Wi-Fi is never flagged; the host privately sees a connection note', async ({ browser }) => {
+  const game = await startGame(browser);
+  const asha = await joinPlayer(browser, game.pin, 'Asha');
+  const bilal = await joinPlayer(browser, game.pin, 'Bilal');
+  // Hold Asha's phone offline: drop the socket and refuse reconnects until the "Wi-Fi" is back.
+  let offline = false;
+  let drop: (() => void) | undefined;
+  await asha.page.routeWebSocket(/\/ws\//, (ws) => {
+    if (offline) return void ws.close();
+    ws.connectToServer();
+    drop = () => void ws.close();
+  });
+  await asha.page.reload();
+  await expect(asha.page.getByText("You're in!")).toBeVisible();
+  await openQuestion(game.page, [asha, bilal]);
+
+  offline = true;
+  drop?.();
+  await expect(asha.page.getByText('Reconnecting')).toBeVisible();
+  await asha.page.waitForTimeout(7000); // far beyond every "away" threshold
+  offline = false;
+  await expect(asha.page.getByText('Reconnecting')).toBeHidden({ timeout: 15_000 });
+  await tile(asha, 'B').click();
+  await tile(bilal, 'B').click();
+  await expect(asha.page.getByText('Correct!')).toBeVisible();
+  await expect(bilal.page.getByText('was flagged')).toHaveCount(0);
+  await expect(asha.page.getByRole('alertdialog', { name: 'Warning' })).toHaveCount(0);
+
+  await game.page.keyboard.press('k');
+  const notes = game.page.getByRole('region', { name: 'Connection notes' });
+  await expect(notes).toContainText(/Asha · Q1 · offline \d+\.\ds/);
+  await expect(game.page.getByRole('complementary', { name: 'Moderation' })).toContainText('Flags (0)');
+  await Promise.all([game.context, asha.context, bilal.context].map((c) => c.close()));
+});
+
 test('an answer tapped while the connection is down is delivered after the phone reconnects (and is not shown as locked in until the server confirms)', async ({
   browser,
 }) => {

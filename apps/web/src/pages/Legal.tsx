@@ -53,6 +53,11 @@ export function Privacy() {
           game. Flags are shown to everyone in the room, and the host can clear them.
         </li>
         <li>
+          <strong>Dropped connections</strong>: if your phone loses its connection while a question is open, we note for
+          how long it was offline. This is shown only to the host, never to other players, and never costs points: weak
+          Wi-Fi is not cheating. It is deleted with the rest of the game.
+        </li>
+        <li>
           A random <strong>player ID and secret token</strong> so a refresh or a lost connection puts you back in the
           same seat. The token is stored on your device and, on our server, only as a one-way hash.
         </li>
@@ -302,6 +307,11 @@ export function Trust() {
           cost nothing; longer ones void the answer and can deduct points or, after repeated flags, remove the player.
           The host sees every flag and can clear one, which refunds the penalty for everyone. Everyone in the room can
           see flags.
+        </li>
+        <li>
+          A weak or dropped connection is never penalised. The phone itself measures whether the page was frozen in the
+          background, so pings that arrive late over slow Wi-Fi don't count. When many phones drop at once, the host
+          sees one "Wi-Fi blip" note instead of a list of names.
         </li>
         <li>Hosts can switch tab-switch checking off for a game and change every threshold.</li>
       </ul>

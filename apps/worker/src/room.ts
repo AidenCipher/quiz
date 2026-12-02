@@ -34,6 +34,7 @@ import {
   type FlagKind,
   type GameSettings,
   type LobbyPlayer,
+  type NetNote,
   type PlayerScore,
   type Question,
   type QuestionMeta,
@@ -115,6 +116,10 @@ interface GameState {
   hintQ?: number;
   /** Lobby roasts: kept in the saved state so a hibernated room still enforces the cooldowns. */
   roast?: { lastAt: number; seq: number; by: Record<string, number> };
+  /** Dropped connections during questions: private notes for the host, never flags. */
+  netNotes?: NetNote[];
+  /** Recent socket drops (who and when), to spot the whole room's Wi-Fi dropping at once. */
+  drops?: { id: string; at: number }[];
 }
 
 interface Attachment {
@@ -269,7 +274,10 @@ export class GameRoom extends DurableObject<Env> {
           this.send(server, { t: 'roster', players: this.lobbyPlayers(s), locked: s.locked } as ServerMsg);
           for (const f of s.flags) this.send(server, { t: 'flag', flag: this.flagInfo(s, f) } as ServerMsg);
         }
-        if (role === 'host') this.sendPendingRemovals(server);
+        if (role === 'host') {
+          this.sendPendingRemovals(server);
+          for (const note of s.netNotes ?? []) this.send(server, { t: 'netNote', note } as ServerMsg);
+        }
       } else {
         // Players identify themselves with a `join` message right after connecting.
         server.serializeAttachment({ role: 'player', playerId: null } satisfies Attachment);
@@ -344,7 +352,7 @@ export class GameRoom extends DurableObject<Env> {
         if (p && !p.removed) {
           if (msg.t === 'answer') await this.handleAnswer(s, p, msg, now);
           else if (msg.t === 'presence') await this.handlePresence(s, p, msg, now);
-          else if (msg.t === 'ping') this.handlePing(s, p, ws, now, msg.rtt);
+          else if (msg.t === 'ping') this.handlePing(s, p, ws, now, msg.rtt, msg.gap);
           else if (msg.t === 'leave') await this.eraseSelf(s, p, ws);
         }
       }
@@ -371,8 +379,12 @@ export class GameRoom extends DurableObject<Env> {
       );
       if (p && !stillConnected && !p.removed) {
         const now = Date.now();
+        // A dropped connection is not "leaving the quiz": weak Wi-Fi must never cost points. It becomes a private
+        // note for the host when they reconnect (or when the question closes). Real app switches are still caught
+        // by the phone's own presence reports, which are queued while offline and delivered on reconnect.
         p.dropAt = now;
-        if (!p.awaySince) p.awaySince = { kind: 'left', at: now };
+        if (s.phase === 'question') (s.drops ??= []).push({ id: p.id, at: now });
+        if (s.drops && s.drops.length > 300) s.drops = s.drops.slice(-200);
         await this.save();
         this.broadcastRoster();
         if (s.phase === 'question') {
@@ -554,6 +566,7 @@ export class GameRoom extends DurableObject<Env> {
     }
     ws.serializeAttachment({ role: 'player', playerId: p.id } satisfies Attachment);
 
+    if (p.dropAt) this.noteOffline(s, p, p.dropAt, now);
     p.dropAt = null;
     this.handleReturn(s, p, now, 'left');
     await this.save();
@@ -640,16 +653,15 @@ export class GameRoom extends DurableObject<Env> {
     ack({ ok: true });
   }
 
-  private handlePing(s: GameState, p: PlayerRec, ws: WebSocket, now: number, rtt?: number): void {
+  private handlePing(s: GameState, p: PlayerRec, ws: WebSocket, now: number, rtt?: number, gap?: number): void {
     this.send(ws, { t: 'pong' } as ServerMsg);
     if (rtt !== undefined) this.rtts.set(p.id, rtt);
     if (s.phase !== 'question' || s.pausedAt !== null) return;
-    const last = this.pingAt.get(p.id);
-    if (last !== undefined) {
-      const gap = now - last;
-      if (gap > (this.maxGap.get(p.id) ?? 0)) this.maxGap.set(p.id, gap);
-    }
     this.pingAt.set(p.id, now);
+    // Only the phone's own clock counts: pings that arrive late over a slow network have small gaps between when
+    // they were *sent*; a frozen (backgrounded) page has a big one. The value is the max since the question opened,
+    // so a ping lost while offline doesn't lose it.
+    if (gap !== undefined && gap > (this.maxGap.get(p.id) ?? 0)) this.maxGap.set(p.id, gap);
   }
 
   private async handlePresence(
@@ -680,18 +692,52 @@ export class GameRoom extends DurableObject<Env> {
 
     let kind: FlagKind;
     let awayMs: number;
+    const reported = reportedAwayMs && reportedAwayMs > 0 ? Math.min(reportedAwayMs, now - s.openedAt) : 0;
     if (a) {
       kind = a.kind;
-      awayMs = now - Math.max(a.at, s.openedAt);
-    } else if (reportedAwayMs && reportedAwayMs > 0) {
-      // We never saw them leave (dropped message): fall back to what the phone reports, clamped to this question.
+      // Presence reports queued while offline arrive in a burst after reconnecting, so the server's own measure can
+      // be near zero; the phone's measure of the same spell is then the better one.
+      awayMs = Math.max(now - Math.max(a.at, s.openedAt), reported);
+    } else if (reported > 0) {
+      // We never saw them leave (the message was lost or queued): use what the phone reports, unless this same
+      // spell was already graded when they rejoined.
+      const last = p.returnFlag && s.flags.find((f) => f.id === p.returnFlag!.flagId);
+      if (last && last.q === s.qIndex && now - p.returnFlag!.at < 15_000) return;
       kind = fallbackKind;
-      awayMs = Math.min(reportedAwayMs, now - s.openedAt);
+      awayMs = reported;
     } else return;
     if (awayMs <= 0) return;
 
     const flag = this.raiseFlag(s, p, kind, awayMs, now);
     if (flag) p.returnFlag = { flagId: flag.id, at: now };
+  }
+
+  /**
+   * A phone was offline during the open question: a private note for the host, never a flag or a strike.
+   * When many phones dropped at about the same time, the note is marked as the room's Wi-Fi (option "C").
+   */
+  private noteOffline(s: GameState, p: PlayerRec, droppedAt: number, now: number): void {
+    if (s.phase !== 'question') return;
+    const offlineMs = Math.round(now - Math.max(droppedAt, s.openedAt));
+    if (offlineMs < 1000) return; // a blip shorter than a second isn't worth the host's attention
+    const together = new Set((s.drops ?? []).filter((d) => Math.abs(d.at - droppedAt) <= 5000).map((d) => d.id));
+    const players = this.activePlayers(s).length;
+    const note: NetNote = {
+      id: `n${s.qIndex}-${p.id}-${droppedAt}`,
+      playerId: p.id,
+      nickname: p.nickname,
+      q: s.qIndex,
+      offlineMs,
+      at: now,
+      roomWide: together.size >= 3 && together.size >= Math.ceil(players * 0.3),
+    };
+    const notes = (s.netNotes ??= []);
+    const i = notes.findIndex((n) => n.id === note.id);
+    if (i >= 0) notes[i] = note;
+    else notes.push(note);
+    if (notes.length > 500) s.netNotes = notes.slice(-400);
+    log('net_note', { pin: s.pin, offlineMs, roomWide: note.roomWide });
+    this.broadcast((role) => (role === 'host' ? ({ t: 'netNote', note } as ServerMsg) : undefined));
   }
 
   /** Grade and record a flag; returns it, or null if below the ignore thresholds. */
@@ -1031,8 +1077,11 @@ export class GameRoom extends DurableObject<Env> {
       s.pausedRemainingMs = null;
     }
     this.settleAway(s, now);
+    // Still offline as the question closes: note it for the host (no flag).
+    for (const p of this.activePlayers(s)) if (p.dropAt) this.noteOffline(s, p, p.dropAt, now);
 
-    // Heartbeat backup: a long gap in pings with no event at all looks like a tampered client.
+    // Heartbeat backup: the phone's own clock skipped (the page was frozen in the background) while it sent no
+    // presence event at all. Uses the gap the phone measured, so a slow network can't trigger it.
     if (s.settings.antiCheat) {
       for (const p of this.activePlayers(s)) {
         const gap = this.maxGap.get(p.id) ?? 0;

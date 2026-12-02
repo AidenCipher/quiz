@@ -1,5 +1,5 @@
 import type { Callout } from '@quiz/shared/callouts';
-import type { FlagInfo, LobbyPlayer, ServerMsg } from '@quiz/shared/protocol';
+import type { FlagInfo, NetNote, LobbyPlayer, ServerMsg } from '@quiz/shared/protocol';
 
 export type PhaseMsg = Extract<
   ServerMsg,
@@ -43,6 +43,8 @@ export interface GameView {
   debug: Extract<ServerMsg, { t: 'debug' }> | null;
   /** nicknames of removed players by id (for the big screen escort). */
   removedIds: Record<string, string>;
+  /** Host only: dropped connections during questions (private, no penalty). */
+  netNotes: NetNote[];
   /** The latest lobby roast (shown for a few seconds). */
   roast: { callout: Callout; by: string | null; at: number } | null;
   /** The server's reply to this device's last roast request. */
@@ -73,6 +75,7 @@ export const initialView = (): GameView => ({
   debug: null,
   roast: null,
   roastAck: null,
+  netNotes: [],
 });
 
 const upsertFlag = (flags: FlagInfo[], f: FlagInfo): FlagInfo[] => {
@@ -182,6 +185,10 @@ export function reduce(v: GameView, msg: ServerMsg, now = Date.now()): GameView 
       return { ...v, error: { code: msg.code, message: msg.message } };
     case 'debug':
       return { ...v, debug: msg };
+    case 'netNote': {
+      const rest = v.netNotes.filter((n) => n.id !== msg.note.id);
+      return { ...v, netNotes: [...rest, msg.note] };
+    }
     case 'roast':
       return { ...v, roast: { callout: msg.callout, by: msg.by, at: now } };
     case 'roastAck':

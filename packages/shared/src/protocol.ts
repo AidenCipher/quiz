@@ -28,7 +28,16 @@ const presence = z.object({
   awayMs: z.number().min(0).max(3_600_000).optional(),
 });
 /** `rtt` is the phone's own measurement of its last ping/pong round trip, shown in the host's debug panel. */
-const ping = z.object({ t: z.literal('ping'), rtt: z.number().min(0).max(60_000).optional() });
+const ping = z.object({
+  t: z.literal('ping'),
+  rtt: z.number().min(0).max(60_000).optional(),
+  /**
+   * The longest gap the phone measured between its own heartbeat ticks since the question opened. A big gap means
+   * the page was frozen (backgrounded); late-arriving pings with small gaps just mean a slow network.
+   * Optional: older cached clients don't send it.
+   */
+  gap: z.number().min(0).max(3_600_000).optional(),
+});
 /** A player erasing their own data from the game (right to erasure). */
 const leave = z.object({ t: z.literal('leave') });
 const cmd = <T extends string>(t: T) => z.object({ t: z.literal(t) });
@@ -83,6 +92,19 @@ export interface LobbyPlayer {
   connected: boolean;
   flags: number;
 }
+/** A dropped connection during a question: shown to the host privately, with no strike. */
+export interface NetNote {
+  id: string;
+  playerId: string;
+  nickname: string;
+  q: number;
+  /** How long the phone was offline during the question. */
+  offlineMs: number;
+  at: number;
+  /** Many phones dropped together: the room's Wi-Fi, not this player. */
+  roomWide: boolean;
+}
+
 export interface FlagInfo {
   id: string;
   playerId: string;
@@ -221,6 +243,8 @@ export type ServerMsg =
   | (Base & { t: 'roast'; callout: Callout; by: string | null })
   /** Reply to the player who asked for a roast. */
   | (Base & { t: 'roastAck'; ok: boolean; reason?: 'off' | 'nobody' | 'cooldown'; retryInMs?: number })
+  /** Host only: a phone lost its connection during a question. Never a flag, never public, no penalty. */
+  | (Base & { t: 'netNote'; note: NetNote })
   | (Base & {
       t: 'debug';
       connected: number;

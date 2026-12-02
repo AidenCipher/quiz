@@ -812,10 +812,19 @@ function usePresence(socket: React.RefObject<GameSocket | null>, questionOpen: b
     };
   }, [socket]);
 
-  // Heartbeat: a gap in pings while a question is open is the backup signal.
+  // Heartbeat: each ping carries the longest gap this phone measured between its own ticks since the question
+  // opened. A frozen (backgrounded) page skips ticks; a slow network only delays the pings, which the server
+  // ignores. The value is cumulative, so a ping lost while offline doesn't lose it.
   useEffect(() => {
     if (!questionOpen) return;
-    const id = setInterval(() => socket.current?.send({ t: 'ping', rtt: socket.current.rtt }), HEARTBEAT_MS);
+    let last = performance.now();
+    let maxGap = 0;
+    const id = setInterval(() => {
+      const now = performance.now();
+      maxGap = Math.max(maxGap, now - last);
+      last = now;
+      socket.current?.send({ t: 'ping', rtt: socket.current.rtt, gap: Math.round(maxGap) });
+    }, HEARTBEAT_MS);
     return () => clearInterval(id);
   }, [questionOpen, socket]);
 }

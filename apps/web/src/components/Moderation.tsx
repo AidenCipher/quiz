@@ -55,6 +55,43 @@ export function PendingRemovals({ send }: { send: (m: ClientMsg) => void }) {
   );
 }
 
+/**
+ * Dropped connections, for the host only. They never cost points: a phone on weak Wi-Fi is not cheating.
+ * Drops that hit many phones at once are grouped into one "Wi-Fi blip" line per question.
+ */
+function ConnectionNotes() {
+  const notes = useGame((s) => s.netNotes);
+  if (!notes.length) return null;
+  const blips = new Map<number, number>();
+  for (const n of notes) if (n.roomWide) blips.set(n.q, (blips.get(n.q) ?? 0) + 1);
+  const solo = notes
+    .filter((n) => !n.roomWide)
+    .slice(-20)
+    .reverse();
+  return (
+    <section aria-label="Connection notes">
+      <h3 style={{ fontSize: 16, margin: '20px 0 4px' }} className="muted-on-dark">
+        Connection ({notes.length})
+      </h3>
+      <div className="muted-on-dark" style={{ fontSize: 13, marginBottom: 6 }}>
+        Phones that lost their connection mid-question. Never a flag, no points lost.
+      </div>
+      {[...blips.entries()].reverse().map(([q, n]) => (
+        <div key={`blip-${q}`} style={{ padding: '6px 0', borderBottom: '1px solid #2b3555', fontSize: 14 }}>
+          <span aria-hidden="true">📶 </span>
+          <b>Q{q + 1}: Wi-Fi blip</b> · {n} phones dropped together
+        </div>
+      ))}
+      {solo.map((n) => (
+        <div key={n.id} style={{ padding: '6px 0', borderBottom: '1px solid #2b3555', fontSize: 14 }}>
+          <span aria-hidden="true">📶 </span>
+          <b>{n.nickname}</b> · Q{n.q + 1} · offline {(n.offlineMs / 1000).toFixed(1)}s
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export function ModerationDrawer({ send, onClose }: { send: (m: ClientMsg) => void; onClose: () => void }) {
   const roster = useGame((s) => s.roster);
   const flags = useGame((s) => s.flags);
@@ -135,6 +172,8 @@ export function ModerationDrawer({ send, onClose }: { send: (m: ClientMsg) => vo
           </button>
         </div>
       ))}
+
+      <ConnectionNotes />
 
       <h3 style={{ fontSize: 16, margin: '20px 0 8px' }} className="muted-on-dark">
         Players ({roster.length})

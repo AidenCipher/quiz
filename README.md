@@ -57,6 +57,16 @@ Once half the time has gone, a type-the-answer question shows the first letter o
 The server sends it only at half time, so phones still get nothing about the answer up front. Turn it off in **Game settings → Hint at half time**.
 The line banks are in `packages/shared/src/callouts.ts` with tests.
 
+## Weak connections
+
+A dropped or slow connection is never treated as cheating:
+
+- **A drop is a note, not a flag.** When a phone loses its connection mid-question the host privately sees "📶 Asha · Q3 · offline 7.2s" in the moderation drawer (K). No owl, no strike, nothing shown to the room.
+- **The phone's own clock decides.** Each heartbeat carries the longest gap the phone measured between its own timer ticks. A page frozen in the background skips ticks and is flagged; pings that only arrive late over slow Wi-Fi are ignored.
+- **Room-wide drops are the Wi-Fi.** When at least 3 phones and 30% of the room drop within a few seconds, the host sees one "Wi-Fi blip" line.
+
+Real app switches are still caught: the phone queues its "I was away for N seconds" report while offline and sends it on reconnect, and each away spell is graded once.
+
 ## Host keyboard shortcuts
 
 | Key | Does |
