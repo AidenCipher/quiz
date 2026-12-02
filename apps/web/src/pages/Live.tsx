@@ -108,6 +108,7 @@ export default function Live() {
       else if (e.key === 'm' || e.key === 'M') toggleMute();
       else if (e.key === 'k' || e.key === 'K') setModeration((m) => !m);
       else if (e.key === 'd' || e.key === 'D') setDebugOpen((d) => !d);
+      else if ((e.key === 'r' || e.key === 'R') && phase?.t === 'lobby') send({ t: 'roast' });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -201,6 +202,11 @@ export default function Live() {
         {phase?.t === 'lobby' && (
           <button className="btn btn-dark" onClick={() => send({ t: 'lockLobby', locked: !locked })}>
             {locked ? '🔓 Unlock' : '🔒 Lock lobby'}
+          </button>
+        )}
+        {phase?.t === 'lobby' && roster.length > 0 && (
+          <button className="btn btn-dark" onClick={() => send({ t: 'roast' })}>
+            🎯 Roast someone (R)
           </button>
         )}
         {phase?.t === 'question' && (

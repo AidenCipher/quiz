@@ -43,6 +43,10 @@ export interface GameView {
   debug: Extract<ServerMsg, { t: 'debug' }> | null;
   /** nicknames of removed players by id (for the big screen escort). */
   removedIds: Record<string, string>;
+  /** The latest lobby roast (shown for a few seconds). */
+  roast: { callout: Callout; by: string | null; at: number } | null;
+  /** The server's reply to this device's last roast request. */
+  roastAck: { ok: boolean; reason?: string; retryUntil?: number; at: number } | null;
 }
 
 export const initialView = (): GameView => ({
@@ -67,6 +71,8 @@ export const initialView = (): GameView => ({
   ack: null,
   removedIds: {},
   debug: null,
+  roast: null,
+  roastAck: null,
 });
 
 const upsertFlag = (flags: FlagInfo[], f: FlagInfo): FlagInfo[] => {
@@ -176,6 +182,18 @@ export function reduce(v: GameView, msg: ServerMsg, now = Date.now()): GameView 
       return { ...v, error: { code: msg.code, message: msg.message } };
     case 'debug':
       return { ...v, debug: msg };
+    case 'roast':
+      return { ...v, roast: { callout: msg.callout, by: msg.by, at: now } };
+    case 'roastAck':
+      return {
+        ...v,
+        roastAck: {
+          ok: msg.ok,
+          reason: msg.reason,
+          retryUntil: msg.retryInMs ? now + msg.retryInMs : undefined,
+          at: now,
+        },
+      };
     case 'pong':
       return v;
   }

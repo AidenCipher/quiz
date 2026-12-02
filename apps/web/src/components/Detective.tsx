@@ -60,14 +60,34 @@ const OUTLINE: Record<string, string> = {
 };
 
 /** One suspect row for the big screen: avatar tile with the owl sliding out beside it. */
+const SEV_BG: Record<string, string> = {
+  minor: '#fff4c2',
+  moderate: '#ffe0b8',
+  major: '#ffd0d6',
+  removed: '#e4dcff',
+};
+const SEV_TAG: Record<string, string> = {
+  minor: 'Minor',
+  moderate: 'Suspicious',
+  major: 'Busted',
+  removed: 'Removed',
+};
+
+/**
+ * One suspect, as a readable card for the projector: a media slot (the detective owl), the player's face, their
+ * name, what happened and the funny line. Light card, ink text, big type: legible from the back of a room.
+ */
 export function SuspectRow({
   suspect,
   avatar,
   big = false,
+  media,
 }: {
   suspect: Suspect;
   avatar: React.ReactNode;
   big?: boolean;
+  /** Shown in the left slot instead of the owl (reserved for reaction images). */
+  media?: React.ReactNode;
 }) {
   const sev = suspect.flag.severity;
   const quip = 'quip' in suspect.flag ? suspect.flag.quip : undefined;
@@ -79,42 +99,49 @@ export function SuspectRow({
         : sev === 'moderate'
           ? 'looks suspicious'
           : 'left the tab';
+  const k = big ? 1 : 0.82;
   return (
     <div
-      className="flex items-center gap-4"
-      style={{ animation: sev === 'removed' ? undefined : undefined }}
+      className="suspect-card"
       role="status"
       aria-label={`${suspect.flag.nickname} ${label}`}
+      style={{
+        background: SEV_BG[sev],
+        padding: `${14 * k}px ${22 * k}px ${14 * k}px ${14 * k}px`,
+        gap: 18 * k,
+      }}
     >
-      <div className={`det-${sev}`} style={{ marginRight: -28 }}>
-        <Owl severity={sev} size={big ? 150 : 110} />
+      <div className={`det-${sev}`} style={{ flex: 'none', width: 140 * k, display: 'grid', placeItems: 'center' }}>
+        {media ?? <Owl severity={sev} size={140 * k} />}
       </div>
       <div
         className={`relative rounded-2xl ${OUTLINE[sev]} ${sev === 'removed' ? 'det-removed' : ''}`}
-        style={{ background: '#151b2b', padding: 6 }}
+        style={{ background: '#fff', padding: 6, flex: 'none' }}
       >
         {avatar}
       </div>
-      <div style={{ fontSize: big ? 34 : 26, fontWeight: 800 }}>
-        {suspect.flag.nickname}
-        <div style={{ fontSize: big ? 24 : 18, color: 'var(--on-stage-muted)', fontWeight: 600 }}>{label}</div>
-        {quip && (
-          <div
-            className="sticker s-flag"
-            data-testid="flag-quip"
-            style={{
-              marginTop: 8,
-              padding: '6px 12px',
-              fontSize: big ? 26 : 21,
-              fontWeight: 800,
-              borderRadius: 14,
-              maxWidth: 560,
-              ['--tilt' as string]: '-1.5deg',
-            }}
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 14 * k, flexWrap: 'wrap' }}>
+          <span
+            className="display"
+            style={{ fontSize: 46 * k, fontWeight: 800, lineHeight: 1.05, overflowWrap: 'anywhere' }}
           >
+            {suspect.flag.nickname}
+          </span>
+          <span className="suspect-tag" style={{ fontSize: 22 * k }}>
+            {SEV_TAG[sev]}
+          </span>
+        </div>
+        <div style={{ fontSize: 28 * k, fontWeight: 700, marginTop: 2 }}>{label}</div>
+        {quip && (
+          <div data-testid="flag-quip" style={{ fontSize: 30 * k, fontWeight: 800, lineHeight: 1.2, marginTop: 8 * k }}>
             <span aria-hidden="true">{quip.emoji} </span>
             {quip.text}
-            {quip.ref && <span className="ref"> {quip.ref}</span>}
+            {quip.ref && (
+              <span className="suspect-ref" style={{ fontSize: 18 * k }}>
+                {quip.ref}
+              </span>
+            )}
           </div>
         )}
       </div>

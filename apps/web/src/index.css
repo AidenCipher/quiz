@@ -242,6 +242,16 @@ button {
     box-shadow 140ms,
     background 200ms;
 }
+/* An invisible margin around a button tile, so lifting it on hover can't slide it out from under the pointer
+   (which would unhover it, drop it back, hover again… a jitter loop at the tile's edge). */
+button.tile {
+  position: relative;
+}
+button.tile::before {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
 button.tile:hover:not(:disabled) {
   transform: translateY(-3px) rotate(-0.8deg);
   box-shadow: 0 10px 0 var(--edge);
@@ -1201,4 +1211,106 @@ html.fx-shake #root {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ---- flag card on the projector: readable from the back of the room ---- */
+.suspect-card {
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  border: 4px solid var(--ink);
+  border-radius: 28px;
+  box-shadow: 0 10px 0 #0a0518;
+  animation: pop-spring 460ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.suspect-tag {
+  display: inline-block;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.suspect-ref {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(26, 16, 51, 0.12);
+  font-weight: 700;
+  vertical-align: middle;
+}
+/* the half-time hint on the projector */
+.stage-hint {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: pre;
+  color: var(--ink);
+  background: var(--sun);
+  border: 4px solid var(--ink);
+  border-radius: 24px;
+  box-shadow: 0 10px 0 #0a0518;
+  animation: pop-spring 460ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+/* ---- phone: flag notice strip (reserved height during a question) and the hint ---- */
+.notice-strip {
+  flex: none;
+  padding: max(8px, env(safe-area-inset-top)) 12px 0;
+  overflow: hidden;
+}
+.notice-card {
+  background: var(--sun);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 #0a0518;
+  padding: 6px 12px;
+  line-height: 1.25;
+  animation: pop-spring 360ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.notice-quip {
+  font-size: 14px;
+  font-weight: 700;
+  margin-top: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.notice-more {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+.phone-hint {
+  align-self: center;
+  max-width: 100%;
+  background: var(--sun);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 #0a0518;
+  padding: 8px 16px;
+  font-weight: 800;
+  font-size: 22px;
+  overflow-wrap: anywhere;
+  animation: pop-spring 360ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.phone-hint-pattern {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.06em;
+  white-space: pre-wrap;
+}
+.roast-by {
+  width: fit-content;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font-weight: 800;
 }

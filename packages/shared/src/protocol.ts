@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_ANSWER_TEXT, NICKNAME_MAX } from './constants';
+import type { TextHint } from './hint';
 import type { Callout } from './callouts';
 import { FlagKindSchema, QuestionTypeSchema, SeveritySchema } from './quiz';
 
@@ -46,6 +47,8 @@ export const ClientMsgSchema = z.discriminatedUnion('t', [
   cmd('extend'),
   cmd('end'),
   cmd('debug'),
+  /** Lobby only: roast a random other player (players and the host). */
+  z.object({ t: z.literal('roast') }),
   z.object({ t: z.literal('kick'), playerId: z.string() }),
   z.object({ t: z.literal('overrideKick'), playerId: z.string() }),
   z.object({ t: z.literal('rename'), playerId: z.string(), nickname: z.string().max(NICKNAME_MAX * 4) }),
@@ -158,6 +161,8 @@ export type ServerMsg =
       paused: boolean;
       pausedRemainingMs: number | null;
       points: number;
+      /** Type-the-answer only, once half the time has gone. */
+      hint?: TextHint;
       // big screen / host only:
       text?: string;
       image?: string | null;
@@ -212,6 +217,10 @@ export type ServerMsg =
   | (Base & { t: 'removed'; playerId: string; nickname: string; reason: 'strikes' | 'host' })
   | (Base & { t: 'ended' })
   | (Base & { t: 'left' })
+  /** A lobby roast, shown on the big screen and every phone. `by` is who pressed the button (null: the host). */
+  | (Base & { t: 'roast'; callout: Callout; by: string | null })
+  /** Reply to the player who asked for a roast. */
+  | (Base & { t: 'roastAck'; ok: boolean; reason?: 'off' | 'nobody' | 'cooldown'; retryInMs?: number })
   | (Base & {
       t: 'debug';
       connected: number;

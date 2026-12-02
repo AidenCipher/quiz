@@ -4,6 +4,7 @@ import {
   LOCK_IN_QUIPS,
   computeCallouts,
   flagCallout,
+  lobbyCallout,
   isProfane,
   seededRand,
   type PlayerOutcome,
@@ -205,6 +206,26 @@ describe('variety', () => {
       (seed) => computeCallouts({ seed, index: 0, players: room, limitMs: 20000 }).personal.get('b')!.text,
     );
     expect(new Set(lines).size).toBeGreaterThan(1);
+  });
+});
+
+describe('lobbyCallout', () => {
+  it('names the player everywhere the line mentions them, and walks the bank without repeats', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 16; i++) {
+      const c = lobbyCallout('123456', i, 'Riya', 'p1');
+      expect(c.kind).toBe('lobby');
+      expect(c.playerId).toBe('p1');
+      expect(c.text).toContain('Riya');
+      expect(c.text).not.toContain('{name}');
+      seen.add(c.text);
+    }
+    expect(seen.size).toBe(16);
+  });
+  it('fills every {name} in a line, not just the first', () => {
+    // "Stocks in {name}" uses the name twice; walking the whole bank must never leave a placeholder.
+    expect(ALL_LINES.some(({ line }) => line.text.split('{name}').length > 2)).toBe(true);
+    for (let i = 0; i < 40; i++) expect(lobbyCallout('9', i, 'Riya', 'p').text).not.toMatch(/\{name\}/);
   });
 });
 

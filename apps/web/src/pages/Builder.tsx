@@ -870,6 +870,11 @@ function SettingsDialog({
         {check('Allow late joiners', 'lateJoin', 'Players who join after the start score 0 for missed questions.')}
         {check('Allow changing an answer before the timer ends', 'allowAnswerChange')}
         {check('Typo tolerance for typed answers', 'typoTolerance')}
+        {check(
+          'Hint at half time for typed answers',
+          'textHints',
+          'Shows the first letter of each word and the length, e.g. “M _ _ _ _ _”, once half the time has gone.',
+        )}
         {check('Lobby music', 'music')}
         {check(
           'Funny call-outs (meme and vine jokes after answers, flags and no-shows)',

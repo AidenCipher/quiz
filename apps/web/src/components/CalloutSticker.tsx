@@ -4,7 +4,7 @@ import { Hoot } from './Hoot';
 
 type Size = 'stage' | 'phone' | 'home';
 const SIZES: Record<Size, { font: number; emoji: number; hoot: number; pad: string; max: number }> = {
-  stage: { font: 46, emoji: 84, hoot: 150, pad: '22px 30px', max: 1000 },
+  stage: { font: 46, emoji: 84, hoot: 150, pad: '22px 30px', max: 880 },
   phone: { font: 19, emoji: 34, hoot: 64, pad: '12px 16px', max: 420 },
   home: { font: 17, emoji: 30, hoot: 56, pad: '10px 14px', max: 340 },
 };

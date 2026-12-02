@@ -628,6 +628,90 @@ describe('reconnect grace', () => {
   }, 20_000);
 });
 
+describe('lobby roast', () => {
+  async function lobby(settings: Partial<GameSettings> = {}) {
+    const g = await makeGame({ settings });
+    const host = await openHost(g.stub, g.pin);
+    const ann = await join(g.stub, 'Ann');
+    const bob = await join(g.stub, 'Bob');
+    return { ...g, host, ann, bob };
+  }
+
+  it('roasts a random other player on every screen, then makes the asker wait', async () => {
+    const { host, ann, bob } = await lobby();
+    ann.send({ t: 'roast' });
+    const r = await host.waitFor((m) => m.t === 'roast');
+    expect(r.by).toBe('Ann');
+    expect(r.callout.kind).toBe('lobby');
+    expect(r.callout.text).toContain('Bob'); // never yourself: Bob is the only other player
+    expect((await bob.waitFor((m) => m.t === 'roast')).callout.id).toBe(r.callout.id);
+    expect((await ann.waitFor((m) => m.t === 'roastAck')).ok).toBe(true);
+    ann.msgs.length = 0;
+    ann.send({ t: 'roast' });
+    const again = await ann.waitFor((m) => m.t === 'roastAck');
+    expect(again).toMatchObject({ ok: false, reason: 'cooldown' });
+    expect(again.retryInMs).toBeGreaterThan(0);
+  });
+
+  it('lets the host roast too, but only in the lobby and only when call-outs are on', async () => {
+    const { host, ann } = await lobby();
+    host.send({ t: 'roast' });
+    const r = await ann.waitFor((m) => m.t === 'roast');
+    expect(r.by).toBeNull();
+    host.send({ t: 'start' });
+    await host.waitFor((m) => m.t === 'getready');
+    await sleep(4100); // past the room-wide gap
+    host.msgs.length = 0;
+    host.send({ t: 'roast' });
+    expect(await host.waitFor((m) => m.t === 'roastAck')).toMatchObject({ ok: false, reason: 'off' });
+
+    const quiet = await lobby({ funCallouts: false });
+    quiet.ann.send({ t: 'roast' });
+    expect(await quiet.ann.waitFor((m) => m.t === 'roastAck')).toMatchObject({ ok: false, reason: 'off' });
+    expect(quiet.host.msgs.some((m) => m.t === 'roast')).toBe(false);
+  }, 15_000);
+});
+
+describe('half-time hint', () => {
+  const textQ = (limit = 10): Question => ({
+    ...newQuestion('text'),
+    text: 'Capital of Maharashtra?',
+    acceptedAnswers: ['Mumbai', 'Bombay'],
+    correctIndex: null,
+    timeLimitS: limit,
+  });
+  async function start(settings: Partial<GameSettings> = {}, questions = [textQ()]) {
+    const g = await makeGame({ settings, questions });
+    const host = await openHost(g.stub, g.pin);
+    const ann = await join(g.stub, 'Ann');
+    host.send({ t: 'start' });
+    await host.waitFor((m) => m.t === 'getready');
+    host.send({ t: 'skip' });
+    const first = await ann.waitFor((m) => m.t === 'question');
+    return { ...g, host, ann, first };
+  }
+
+  it('is sent to phones and the big screen only once half the time has gone', async () => {
+    const { host, ann, first } = await start();
+    expect(first.hint).toBeUndefined(); // nothing about the answer when the question opens
+    expect((await host.waitFor((m) => m.t === 'question')).hint).toBeUndefined();
+    const t0 = Date.now();
+    const withHint = await ann.waitFor((m) => m.t === 'question' && !!m.hint, 8000);
+    expect(Date.now() - t0).toBeGreaterThan(3500); // about 5 s into a 10 s question
+    expect(withHint.hint).toEqual({ pattern: 'M _ _ _ _ _', spoken: '6 letters, starts with M' });
+    expect((await host.waitFor((m) => m.t === 'question' && !!m.hint)).hint.pattern).toBe('M _ _ _ _ _');
+  }, 15_000);
+
+  it('is not sent when hints are off, or for multiple-choice questions', async () => {
+    const off = await start({ textHints: false });
+    await sleep(6000);
+    expect(off.ann.msgs.some((m) => m.t === 'question' && m.hint)).toBe(false);
+    const mc = await start({}, [mcq('Q', 1, 10)]);
+    await sleep(6000);
+    expect(mc.ann.msgs.some((m) => m.t === 'question' && m.hint)).toBe(false);
+  }, 20_000);
+});
+
 describe('scale', () => {
   it('150 simultaneous answers are accepted and the reveal arrives promptly (regression: O(n²) per answer took ~3 s at 150)', async () => {
     const { stub, pin } = await makeGame({ questions: [mcq('Q1', 1, 30)] });

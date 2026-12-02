@@ -7,7 +7,7 @@
  * images or song lyrics are reproduced.
  */
 
-export type CalloutKind = 'wrong' | 'none' | 'fast' | 'streak' | 'allCorrect' | 'allWrong' | 'flag';
+export type CalloutKind = 'wrong' | 'none' | 'fast' | 'streak' | 'allCorrect' | 'allWrong' | 'flag' | 'lobby';
 export type CalloutMood = 'happy' | 'shock' | 'sleepy' | 'sideeye' | 'proud' | 'party';
 export type CalloutFx = 'boom' | 'tumbleweed' | 'confetti' | 'fire' | 'zzz' | 'rain';
 
@@ -286,6 +286,37 @@ const allWrong: Line[] = [
   l('A silence so loud that even Hoot hid.', '🦉', 'sleepy', undefined, 'zzz'),
 ];
 
+/** Lobby roasts: before any question, so they are about joining, avatars and big talk, never about answers. */
+const lobby: Line[] = [
+  l('{name} joined so fast the QR code is still loading. Overachiever.', '🏎️', 'proud', undefined, 'confetti'),
+  l('{name} is in the lobby, locked in, and has not blinked since.', '🔒', 'sideeye', 'Slang: Locked in'),
+  l('{name} picked that avatar with full main character energy.', '🎬', 'party', 'Slang: Main character', 'confetti'),
+  l('{name} is warming up their thumbs like it’s the start of a Mario Kart race.', '🏁', 'happy', 'Gaming: Mario Kart'),
+  l('Rumour has it {name} studied for this. Nobody believes it.', '📚', 'sideeye'),
+  l('{name} has entered the chat. The chat is not ready.', '🚪', 'shock', 'Meme: Entered the chat', 'boom'),
+  l('{name}’s lobby aura: off the charts. Let’s see if it survives question one.', '✨', 'proud', 'Slang: Aura points'),
+  l('{name} is giving top-of-the-leaderboard. Bold prediction.', '💅', 'party', 'Slang: It’s giving'),
+  l(
+    '{name} is the impostor. Probably. Emergency meeting after question one.',
+    '🚨',
+    'sideeye',
+    'Gaming: Among Us',
+    'boom',
+  ),
+  l('Plot twist: {name} came to win. No cap.', '🧢', 'proud', 'Slang: No cap'),
+  l('{name}, the Sharma ji ka beta of this lobby, has arrived.', '🏅', 'proud', 'Meme: Sharma ji ka beta'),
+  l('{name} is already rehearsing their podium speech.', '🎤', 'party', undefined, 'confetti'),
+  l(
+    '{name} said “easy” before seeing a single question. Delulu or genius?',
+    '🦄',
+    'sideeye',
+    'Slang: Delulu is the solulu',
+  ),
+  l('Breaking: {name} has joined. Stocks in {name} are up 300%.', '📈', 'proud', 'Meme: Stonks', 'confetti'),
+  l('{name} is lurking in the lobby like it’s a Close Friends story.', '💚', 'sideeye', 'Insta: Close Friends'),
+  l('{name} read the rules twice, like a Squid Game player. Respect.', '🔴', 'happy', 'Show: Squid Game'),
+];
+
 const flagBySeverity: Record<'minor' | 'moderate' | 'major', Line[]> = {
   minor: [
     l('Distracted Boyfriend, but the quiz is {name}’s other tab.', '👀', 'sideeye', 'Meme: Distracted Boyfriend'),
@@ -332,7 +363,7 @@ export const LOCK_IN_QUIPS = [
   'That’s a sigma pick. 🐺',
 ];
 
-const BANK: Record<Exclude<CalloutKind, 'flag'>, Line[]> = { wrong, none, fast, streak, allCorrect, allWrong };
+const BANK: Record<Exclude<CalloutKind, 'flag'>, Line[]> = { wrong, none, fast, streak, allCorrect, allWrong, lobby };
 
 /* ---------------------------------------------------------------------- */
 /* Randomness                                                              */
@@ -375,7 +406,7 @@ function lineFrom(bank: Line[], key: string, index: number): Line {
 export const isStreakMoment = (n: number): boolean => n === 3 || n === 5 || n === 7 || (n >= 10 && n % 5 === 0);
 
 const fill = (text: string, vars: { name?: string; streak?: number }) =>
-  text.replace('{name}', vars.name ?? 'Someone').replace('{streak}', String(vars.streak ?? 0));
+  text.replaceAll('{name}', vars.name ?? 'Someone').replaceAll('{streak}', String(vars.streak ?? 0));
 
 function make(
   kind: CalloutKind,
@@ -405,6 +436,17 @@ export function flagCallout(
   rand: () => number = Math.random,
 ): Callout {
   return make('flag', pick(flagBySeverity[severity], rand), `flag-${flagId}`, { name, playerId });
+}
+
+/**
+ * A lobby roast for a player, picked by the server. Lines are walked in a per-game shuffled order, so the same one
+ * does not come back until the whole bank has been used.
+ */
+export function lobbyCallout(seed: string, index: number, name: string, playerId: string): Callout {
+  return make('lobby', lineFrom(BANK.lobby, `${seed}:lobby`, index), `roast-${seed}-${index}`, {
+    name: name,
+    playerId,
+  });
 }
 
 /* ---------------------------------------------------------------------- */

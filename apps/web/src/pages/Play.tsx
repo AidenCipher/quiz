@@ -6,6 +6,7 @@ import { Link, useParams } from 'react-router';
 import { Avatar, AvatarBuilder } from '../components/Avatar';
 import { LOCK_IN_QUIPS } from '@quiz/shared/callouts';
 import { Hoot } from '../components/Hoot';
+import { LobbyRoast, RoastButton } from '../components/LobbyRoast';
 import { CalloutSticker } from '../components/CalloutSticker';
 import { Footer, SkipLink } from '../components/Chrome';
 import { ConfirmDialog } from '../components/Dialogs';
@@ -22,6 +23,7 @@ import {
   type PlayerIdentity,
 } from '../lib/socket';
 import { sfx } from '../lib/sound';
+import type { Notice } from '../lib/reduce';
 import { useGame } from '../lib/store';
 import { useDialog } from '../lib/useDialog';
 import { acquireWakeLock, releaseWakeLock } from '../lib/wakelock';
@@ -263,6 +265,34 @@ function JoinForm({
 
 /* ------------------------------------------------------------------ */
 
+/**
+ * Flag notices on a phone. During a question the strip always keeps its height, so the answer tiles never move
+ * under a finger, and it never covers the timer or the tiles. Light card, ink text: readable at a glance.
+ */
+function NoticeStrip({ notices, reserve }: { notices: Notice[]; reserve: boolean }) {
+  const n = notices[notices.length - 1];
+  const extra = notices.length - 1;
+  if (!n && !reserve) return null;
+  return (
+    <div aria-live="polite" className="notice-strip" style={{ height: reserve ? 76 : undefined }}>
+      {n && (
+        <div key={n.id} className="notice-card">
+          <div style={{ fontWeight: 800, fontSize: 17 }}>
+            {n.text}
+            {extra > 0 && <span className="notice-more"> +{extra} more</span>}
+          </div>
+          {n.quip && (
+            <div className="notice-quip" data-testid="flag-quip">
+              <span aria-hidden="true">{n.quip.emoji} </span>
+              {n.quip.text}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Game({ pin, socket }: { pin: string; socket: React.RefObject<GameSocket | null> }) {
   const phase = useGame((s) => s.phase);
   const me = useGame((s) => s.me)!;
@@ -280,7 +310,7 @@ function Game({ pin, socket }: { pin: string; socket: React.RefObject<GameSocket
   }, []);
 
   useEffect(() => {
-    const timers = notices.map((n) => setTimeout(() => dropNotice(n.id), 4000));
+    const timers = notices.map((n) => setTimeout(() => dropNotice(n.id), 5000));
     return () => timers.forEach(clearTimeout);
   }, [notices, dropNotice]);
 
@@ -294,41 +324,7 @@ function Game({ pin, socket }: { pin: string; socket: React.RefObject<GameSocket
           Reconnecting… your score is safe
         </div>
       )}
-      <div
-        aria-live="polite"
-        style={{
-          position: 'fixed',
-          top: 8,
-          left: 8,
-          right: 8,
-          zIndex: 30,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 6,
-          pointerEvents: 'none',
-        }}
-      >
-        {notices.map((n) => (
-          <div
-            key={n.id}
-            className="slide-up"
-            style={{
-              background: '#3b2a05',
-              border: '1px solid var(--warn)',
-              borderRadius: 12,
-              padding: '8px 14px',
-              fontWeight: 700,
-            }}
-          >
-            {n.text}
-            {n.quip && (
-              <div style={{ fontSize: 14, fontWeight: 600, marginTop: 2 }} data-testid="flag-quip">
-                {n.quip.emoji} {n.quip.text}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+      <NoticeStrip notices={notices} reserve={phase?.t === 'question'} />
       <div
         style={{
           flex: 1,
@@ -337,7 +333,14 @@ function Game({ pin, socket }: { pin: string; socket: React.RefObject<GameSocket
           padding: 'max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom))',
         }}
       >
-        {!phase || phase.t === 'lobby' ? <Waiting nick={me.nickname} avatar={me.avatar} pin={pin} /> : null}
+        {!phase || phase.t === 'lobby' ? (
+          <Waiting
+            nick={me.nickname}
+            avatar={me.avatar}
+            pin={pin}
+            onRoast={phase?.t === 'lobby' ? () => socket.current?.send({ t: 'roast' }) : undefined}
+          />
+        ) : null}
         {phase?.t === 'getready' && <GetReady index={phase.index} total={phase.total} endsAt={phase.endsAt} />}
         {phase?.t === 'question' && <Answer phase={phase} socket={socket} />}
         {phase?.t === 'reveal' && <RevealView phase={phase} />}
@@ -415,7 +418,7 @@ const Centered = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
-function Waiting({ nick, avatar, pin }: { nick: string; avatar: string; pin: string }) {
+function Waiting({ nick, avatar, pin, onRoast }: { nick: string; avatar: string; pin: string; onRoast?: () => void }) {
   return (
     <Centered>
       <div style={{ position: 'relative' }}>
@@ -429,6 +432,12 @@ function Waiting({ nick, avatar, pin }: { nick: string; avatar: string; pin: str
       <div style={{ fontSize: 32, fontWeight: 800 }}>{nick}</div>
       <div style={{ fontSize: 22, fontWeight: 600 }}>You're in! 🎉</div>
       <div className="muted-on-dark">Look at the big screen · game {pin}</div>
+      {onRoast && (
+        <div style={{ marginTop: 12, display: 'grid', gap: 14, justifyItems: 'center', width: '100%' }}>
+          <RoastButton onRoast={onRoast} />
+          <LobbyRoast size="phone" />
+        </div>
+      )}
     </Centered>
   );
 }
@@ -540,6 +549,12 @@ function Answer({
             if (text.trim()) submit(undefined, text.trim());
           }}
         >
+          {phase.hint && (
+            <div className="phone-hint" data-testid="phone-hint" aria-label={`Hint: ${phase.hint.spoken}`}>
+              <span aria-hidden="true">💡 </span>
+              <span className="phone-hint-pattern">{phase.hint.pattern}</span>
+            </div>
+          )}
           <label htmlFor="ans" className="muted-on-dark" style={{ textAlign: 'center', fontWeight: 600 }}>
             Type your answer
           </label>

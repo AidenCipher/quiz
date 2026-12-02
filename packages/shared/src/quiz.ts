@@ -38,6 +38,8 @@ export const GameSettingsSchema = z.object({
   antiCheat: z.boolean().default(true),
   /** Funny meme/vine callouts after each question and when someone is flagged. */
   funCallouts: z.boolean().default(true),
+  /** Type-the-answer questions show the first letters at half time. */
+  textHints: z.boolean().default(true),
 });
 export type GameSettings = z.infer<typeof GameSettingsSchema>;
 export const defaultSettings = (): GameSettings => GameSettingsSchema.parse({});

@@ -8,3 +8,4 @@ export * from './nickname';
 export * from './protocol';
 export * from './generate';
 export * from './callouts';
+export * from './hint';

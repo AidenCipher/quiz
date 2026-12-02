@@ -1,4 +1,5 @@
 import { SHAPES, SHAPE_LETTERS } from '@quiz/shared/constants';
+import type { TextHint } from '@quiz/shared/hint';
 import type { BoardRow, LobbyPlayer, ResultsPayload } from '@quiz/shared/protocol';
 import QRCode from 'qrcode';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -9,6 +10,7 @@ import { useGame } from '../lib/store';
 import { Avatar } from './Avatar';
 import { Hoot } from './Hoot';
 import { CalloutFx, CalloutSticker } from './CalloutSticker';
+import { LobbyRoast } from './LobbyRoast';
 import { EyeBadge, SuspectRow } from './Detective';
 
 /* ------------------------------------------------------------------ */
@@ -148,8 +150,12 @@ export function QuestionLayout(props: {
   answered?: { answered: number; total: number } | null;
   paused?: boolean;
   reveal?: { correctOption: number | null; counts: number[] };
+  /** Type-the-answer hint, shown in the middle once the server sends it. */
+  hint?: TextHint;
+  /** Shown in the empty middle band, beside any image (the flag cards). */
+  side?: ReactNode;
 }) {
-  const { qtype, text, image, options, reveal } = props;
+  const { qtype, text, image, options, reveal, hint, side } = props;
   const maxCount = reveal ? Math.max(1, ...reveal.counts) : undefined;
   return (
     <div className="stage-safe" style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
@@ -195,16 +201,35 @@ export function QuestionLayout(props: {
           </div>
         )}
       </div>
-      <div style={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center' }}>
-        {image ? (
-          <img
-            src={image}
-            alt={props.imageAlt || ''}
-            style={{ maxHeight: 360, maxWidth: '100%', borderRadius: 16, objectFit: 'contain' }}
-          />
-        ) : qtype === 'text' && !reveal ? (
-          <div style={{ fontSize: 56, color: 'var(--on-stage-muted)' }}>⌨ Type your answer on your phone</div>
-        ) : null}
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', gap: 32 }}>
+        {side}
+        <div style={{ flex: 1, minWidth: 0, height: '100%', display: 'grid', placeItems: 'center' }}>
+          {image ? (
+            <img
+              src={image}
+              alt={props.imageAlt || ''}
+              style={{ maxHeight: 360, maxWidth: '100%', borderRadius: 16, objectFit: 'contain' }}
+            />
+          ) : qtype === 'text' && !reveal ? (
+            <div style={{ display: 'grid', justifyItems: 'center', gap: 28, textAlign: 'center' }}>
+              <div style={{ fontSize: hint ? 40 : 56, color: 'var(--on-stage-muted)' }}>
+                ⌨ Type your answer on your phone
+              </div>
+              {hint && (
+                <div data-testid="stage-hint" style={{ display: 'grid', justifyItems: 'center', gap: 10 }}>
+                  <div style={{ fontSize: 30, fontWeight: 800, color: 'var(--sun)' }}>💡 Hint</div>
+                  <div
+                    className="stage-hint"
+                    aria-label={`Hint: ${hint.spoken}`}
+                    style={{ fontSize: hint.pattern.length > 28 ? 64 : 96, padding: '12px 36px' }}
+                  >
+                    {hint.pattern}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : null}
+        </div>
       </div>
       {qtype !== 'text' && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }}>
@@ -239,76 +264,79 @@ function Lobby({ phase, roster }: { phase: Extract<PhaseMsg, { t: 'lobby' }>; ro
   const flags = useGame((s) => s.flags);
   const counts = flagCounts(flags);
   return (
-    <div className="stage-safe" style={{ display: 'flex', gap: 64 }}>
-      <div style={{ width: 600, flex: 'none', textAlign: 'center' }}>
-        <div style={{ background: '#fff', borderRadius: 24, padding: 20 }}>
-          {qr && (
-            <img src={qr} alt={`QR code to join at ${url}`} width={560} height={560} style={{ display: 'block' }} />
-          )}
-        </div>
-        <div style={{ marginTop: 28, fontSize: 30, color: 'var(--on-stage-muted)' }}>Scan, or go to</div>
-        <div style={{ fontSize: 36, fontWeight: 800, wordBreak: 'break-all' }}>{location.host}</div>
-        <div style={{ marginTop: 8, fontSize: 30, color: 'var(--on-stage-muted)' }}>and enter PIN</div>
-        <div
-          style={{ fontSize: 120, fontWeight: 800, letterSpacing: 12, lineHeight: 1.1 }}
-          aria-label={`PIN ${phase.pin.split('').join(' ')}`}
-        >
-          {phase.pin}
-        </div>
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, marginBottom: 28 }}>
-          <span style={{ fontSize: 88, fontWeight: 800 }}>{roster.length}</span>
-          <span style={{ fontSize: 40, color: 'var(--on-stage-muted)' }}>
-            {roster.length === 1 ? 'player' : 'players'} in the lobby
-          </span>
-          {phase.locked && <span style={{ fontSize: 32, color: 'var(--warn)', fontWeight: 800 }}>🔒 locked</span>}
-        </div>
-        {roster.length === 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-            <div className="float">
-              <Hoot mood="sleepy" size={220} />
-            </div>
-            <div style={{ fontSize: 44, color: 'var(--on-stage-muted)' }}>Waiting for players to scan the code…</div>
+    <>
+      <div className="stage-safe" style={{ display: 'flex', gap: 64 }}>
+        <div style={{ width: 600, flex: 'none', textAlign: 'center' }}>
+          <div style={{ background: '#fff', borderRadius: 24, padding: 20 }}>
+            {qr && (
+              <img src={qr} alt={`QR code to join at ${url}`} width={560} height={560} style={{ display: 'block' }} />
+            )}
           </div>
-        )}
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 24,
-            alignContent: 'flex-start',
-            maxHeight: 800,
-            overflow: 'hidden',
-          }}
-        >
-          {roster.map((p) => (
-            <div
-              key={p.id}
-              className="pop-in"
-              style={{ width: 132, textAlign: 'center', opacity: p.connected ? 1 : 0.45 }}
-            >
-              <div style={{ position: 'relative', width: 104, margin: '0 auto' }}>
-                <Avatar code={p.avatar} size={104} rounded={24} />
-                <EyeBadge count={counts[p.id] ?? 0} />
+          <div style={{ marginTop: 28, fontSize: 30, color: 'var(--on-stage-muted)' }}>Scan, or go to</div>
+          <div style={{ fontSize: 36, fontWeight: 800, wordBreak: 'break-all' }}>{location.host}</div>
+          <div style={{ marginTop: 8, fontSize: 30, color: 'var(--on-stage-muted)' }}>and enter PIN</div>
+          <div
+            style={{ fontSize: 120, fontWeight: 800, letterSpacing: 12, lineHeight: 1.1 }}
+            aria-label={`PIN ${phase.pin.split('').join(' ')}`}
+          >
+            {phase.pin}
+          </div>
+        </div>
+        <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+          <LobbyRoast size="stage" />
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 20, marginBottom: 28 }}>
+            <span style={{ fontSize: 88, fontWeight: 800 }}>{roster.length}</span>
+            <span style={{ fontSize: 40, color: 'var(--on-stage-muted)' }}>
+              {roster.length === 1 ? 'player' : 'players'} in the lobby
+            </span>
+            {phase.locked && <span style={{ fontSize: 32, color: 'var(--warn)', fontWeight: 800 }}>🔒 locked</span>}
+          </div>
+          {roster.length === 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
+              <div className="float">
+                <Hoot mood="sleepy" size={220} />
               </div>
-              <div
-                style={{
-                  marginTop: 8,
-                  fontSize: 26,
-                  fontWeight: 700,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {p.nickname}
-              </div>
+              <div style={{ fontSize: 44, color: 'var(--on-stage-muted)' }}>Waiting for players to scan the code…</div>
             </div>
-          ))}
+          )}
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 24,
+              alignContent: 'flex-start',
+              maxHeight: 800,
+              overflow: 'hidden',
+            }}
+          >
+            {roster.map((p) => (
+              <div
+                key={p.id}
+                className="pop-in"
+                style={{ width: 132, textAlign: 'center', opacity: p.connected ? 1 : 0.45 }}
+              >
+                <div style={{ position: 'relative', width: 104, margin: '0 auto' }}>
+                  <Avatar code={p.avatar} size={104} rounded={24} />
+                  <EyeBadge count={counts[p.id] ?? 0} />
+                </div>
+                <div
+                  style={{
+                    marginTop: 8,
+                    fontSize: 26,
+                    fontWeight: 700,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {p.nickname}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -361,6 +389,8 @@ function Question({ phase }: { phase: Extract<PhaseMsg, { t: 'question' }> }) {
         remainingMs={remaining}
         limitMs={phase.limitMs}
         paused={phase.paused}
+        hint={phase.hint}
+        side={<SuspectPanel placement="band" />}
         answered={
           progress && progress.index === phase.index
             ? { answered: progress.answered, total: progress.total }
@@ -485,6 +515,7 @@ function Reveal({
           remainingMs={0}
           limitMs={1}
           reveal={{ correctOption: phase.correctOption, counts: phase.counts }}
+          side={<SuspectPanel placement="band" narrow />}
         />
       )}
       {phase.callout && <RevealCallout key={phase.callout.id} callout={phase.callout} lowered={isText} />}
@@ -726,32 +757,43 @@ function Podium({ phase, showTable }: { phase: Extract<PhaseMsg, { t: 'podium' }
   );
 }
 
-/** Up to 3 owl animations at once; the rest collapse into "+N more suspects". */
-function SuspectLayer() {
+/** Flags whose sound has played, so moving the card from the question to the reveal does not replay it. */
+const announced = new Set<string>();
+
+/**
+ * Flag cards. In a question or reveal they sit in the empty band between the question and the tiles
+ * (`placement="band"`), so nothing is covered; on other screens they float in a corner. Up to 2 at once.
+ */
+function SuspectPanel({ placement, narrow = false }: { placement: 'band' | 'float'; narrow?: boolean }) {
   const suspects = useGame((s) => s.suspects);
   const roster = useGame((s) => s.roster);
   const drop = useGame((s) => s.dropSuspect);
   const avatarOf = (id: string) => roster.find((p) => p.id === id)?.avatar ?? 'f0-s0-e0-m0-a0-b0';
-  const DURATION = { minor: 2000, moderate: 2500, major: 3000, removed: 1600 } as const;
-  const shown = suspects.slice(0, 3);
+  // Long enough to read a two-line joke from the back of a room.
+  const DURATION = { minor: 4500, moderate: 5500, major: 6500, removed: 4000 } as const;
+  const shown = suspects.slice(0, 2);
   const more = suspects.length - shown.length;
   const flaggedKey = shown.map((s) => s.key).join('|');
   useEffect(() => {
     const timers = shown.map((s) => setTimeout(() => drop(s.key), DURATION[s.flag.severity]));
-    if (shown.some((s) => s.flag.severity !== 'removed')) sfx.flag();
+    const fresh = shown.filter((s) => !announced.has(s.key));
+    fresh.forEach((s) => announced.add(s.key));
+    if (fresh.some((s) => s.flag.severity !== 'removed')) sfx.flag();
     return () => timers.forEach(clearTimeout);
   }, [flaggedKey]);
   if (!shown.length) return null;
+  const width = narrow ? 660 : 820;
   return (
     <div
+      data-testid="suspects"
       style={{
-        position: 'absolute',
-        left: 60,
-        bottom: 420,
+        ...(placement === 'float'
+          ? { position: 'absolute', right: 70, top: 150, zIndex: 20 }
+          : { flex: 'none', alignSelf: 'center' }),
+        width,
         display: 'flex',
         flexDirection: 'column',
-        gap: 12,
-        zIndex: 20,
+        gap: 14,
         pointerEvents: 'none',
       }}
     >
@@ -759,7 +801,10 @@ function SuspectLayer() {
         <SuspectRow
           key={s.key}
           suspect={s}
-          avatar={<Avatar code={avatarOf(s.flag.playerId)} size={72} rounded={16} />}
+          big={shown.length === 1 && !narrow}
+          avatar={
+            <Avatar code={avatarOf(s.flag.playerId)} size={shown.length === 1 && !narrow ? 96 : 78} rounded={18} />
+          }
         />
       ))}
       {more > 0 && (
@@ -767,13 +812,15 @@ function SuspectLayer() {
           style={{
             fontSize: 30,
             fontWeight: 800,
-            background: '#3b1218',
-            borderRadius: 14,
-            padding: '8px 18px',
+            background: 'var(--sun)',
+            color: 'var(--ink)',
+            border: '3px solid var(--ink)',
+            borderRadius: 16,
+            padding: '6px 18px',
             width: 'fit-content',
           }}
         >
-          +{more} more suspects
+          +{more} more suspect{more === 1 ? '' : 's'}
         </div>
       )}
     </div>
@@ -847,7 +894,9 @@ export function BigScreen({
   return (
     <>
       {body}
-      <SuspectLayer />
+      {!(phase?.t === 'question' || (phase?.t === 'reveal' && phase.qtype !== 'text')) && (
+        <SuspectPanel placement="float" />
+      )}
       {status === 'reconnecting' && (
         <div
           style={{

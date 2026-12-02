@@ -14,8 +14,10 @@ import {
   computeCallouts,
   flagCallout,
   gradeFlag,
+  lobbyCallout,
   isProfane,
   isValidAvatar,
+  makeHint,
   matchesAnswer,
   normalizeAnswer,
   rankPlayers,
@@ -109,6 +111,10 @@ interface GameState {
   resultsSaved: boolean;
   /** Who got the room-wide callout in earlier questions, so it rotates between people. */
   spotlights?: { q: number; id: string }[];
+  /** Index of the question whose half-time hint has been shown (type-the-answer only). */
+  hintQ?: number;
+  /** Lobby roasts: kept in the saved state so a hibernated room still enforces the cooldowns. */
+  roast?: { lastAt: number; seq: number; by: Record<string, number> };
 }
 
 interface Attachment {
@@ -319,6 +325,12 @@ export class GameRoom extends DurableObject<Env> {
       return;
     }
 
+    if (msg.t === 'roast') {
+      const by = att.role === 'player' && att.playerId ? s.players[att.playerId] : undefined;
+      if (att.role === 'host' || (by && !by.removed)) await this.handleRoast(s, ws, by ?? null, now);
+      return;
+    }
+
     if (HOST_ONLY.has(msg.t)) {
       if (att.role !== 'host') {
         this.send(ws, { t: 'error', code: 'forbidden', message: 'Host only' });
@@ -385,6 +397,9 @@ export class GameRoom extends DurableObject<Env> {
     if (s.phase === 'getready' && now >= s.getReadyEndsAt) await this.openQuestion(s, now);
     else if (s.phase === 'question' && s.pausedAt === null && now >= s.endsAt) {
       await this.closeQuestion(s, now, false, 'timer');
+    } else if (this.hintDueAt(s) !== null && now >= this.hintDueAt(s)!) {
+      s.hintQ = s.qIndex;
+      this.broadcastPhase(); // the re-sent question carries the hint
     }
 
     for (const p of Object.values(s.players)) {
@@ -418,6 +433,8 @@ export class GameRoom extends DurableObject<Env> {
     const c: number[] = [];
     if (s.phase === 'getready') c.push(s.getReadyEndsAt);
     if (s.phase === 'question' && s.pausedAt === null) c.push(s.endsAt);
+    const hint = this.hintDueAt(s);
+    if (hint !== null) c.push(hint);
     for (const p of Object.values(s.players)) if (p.pendingRemovalAt !== null && !p.removed) c.push(p.pendingRemovalAt);
     if (s.phase === 'question' && s.pausedAt === null) {
       for (const p of Object.values(s.players)) {
@@ -426,6 +443,19 @@ export class GameRoom extends DurableObject<Env> {
     }
     if (s.cleanupAt !== null) c.push(s.cleanupAt);
     return c.length ? Math.min(...c) : null;
+  }
+
+  /** When the half-time hint is due for the open question, or null if there is none to show. */
+  private hintDueAt(s: GameState): number | null {
+    if (s.phase !== 'question' || s.pausedAt !== null || s.hintQ === s.qIndex) return null;
+    if (s.settings.textHints === false || this.questions[s.qIndex]?.type !== 'text') return null;
+    return s.endsAt - Math.round(s.limitMs / 2);
+  }
+
+  private hintFor(s: GameState) {
+    if (s.phase !== 'question' || s.hintQ !== s.qIndex) return undefined;
+    const q = this.questions[s.qIndex];
+    return q?.type === 'text' ? (makeHint(q.acceptedAnswers[0] ?? '') ?? undefined) : undefined;
   }
 
   private async scheduleAlarm(): Promise<void> {
@@ -581,6 +611,33 @@ export class GameRoom extends DurableObject<Env> {
     ack(true);
     this.broadcastProgress();
     await this.maybeCloseEarly(s);
+  }
+
+  /** Lobby roasts: one on screen at a time, and each player can ask again only after a cooldown. */
+  private static readonly ROAST_ROOM_GAP_MS = 4000;
+  private static readonly ROAST_PLAYER_GAP_MS = 12000;
+
+  private async handleRoast(s: GameState, ws: WebSocket, by: PlayerRec | null, now: number): Promise<void> {
+    const ack = (msg: { ok: boolean; reason?: 'off' | 'nobody' | 'cooldown'; retryInMs?: number }) =>
+      this.send(ws, { t: 'roastAck', ...msg } as ServerMsg);
+    if (s.phase !== 'lobby' || !s.settings.funCallouts) return ack({ ok: false, reason: 'off' });
+    const r = (s.roast ??= { lastAt: 0, seq: 0, by: {} });
+    const mineAt = by ? (r.by[by.id] ?? 0) : 0;
+    const wait = Math.max(
+      r.lastAt + GameRoom.ROAST_ROOM_GAP_MS - now,
+      by ? mineAt + GameRoom.ROAST_PLAYER_GAP_MS - now : 0,
+    );
+    if (wait > 0) return ack({ ok: false, reason: 'cooldown', retryInMs: wait });
+    const online = this.connectedIds();
+    const pool = this.activePlayers(s).filter((p) => online.has(p.id) && p.id !== by?.id);
+    if (!pool.length) return ack({ ok: false, reason: 'nobody' });
+    const target = pool[Math.floor(Math.random() * pool.length)]!;
+    r.lastAt = now;
+    if (by) r.by[by.id] = now;
+    const callout = lobbyCallout(s.pin, r.seq++, target.nickname, target.id);
+    await this.save();
+    this.broadcastAll({ t: 'roast', callout, by: by?.nickname ?? null } as ServerMsg);
+    ack({ ok: true });
   }
 
   private handlePing(s: GameState, p: PlayerRec, ws: WebSocket, now: number, rtt?: number): void {
@@ -1266,6 +1323,7 @@ export class GameRoom extends DurableObject<Env> {
           paused: s.pausedAt !== null,
           pausedRemainingMs: s.pausedRemainingMs,
           points: q!.points,
+          hint: this.hintFor(s),
         };
         if (isPlayer) {
           return {
