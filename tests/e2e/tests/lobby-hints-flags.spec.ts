@@ -63,8 +63,13 @@ test('a typed-answer question shows a hint at half time on the big screen and th
   await openQuestion(game.page, [asha]);
   await expect(asha.page.getByTestId('phone-hint')).toHaveCount(0); // nothing up front
   await expect(game.page.getByTestId('stage-hint')).toHaveCount(0);
+  // Half-typed answers survive the hint arriving (it comes as a re-sent question).
+  const box = asha.page.getByLabel('Type your answer');
+  await box.fill('Mum');
   await expect(asha.page.getByTestId('phone-hint')).toContainText('M _ _ _ _ _', { timeout: 8000 });
   await expect(asha.page.getByTestId('phone-hint')).toHaveAttribute('aria-label', 'Hint: 6 letters, starts with M');
+  await expect(box).toHaveValue('Mum');
+  await expect(box).toBeFocused();
   await expect(game.page.getByTestId('stage-hint')).toContainText('M _ _ _ _ _');
   await shot(game.page, 'hint-stage');
   await shot(asha.page, 'hint-phone');
