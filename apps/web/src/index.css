@@ -1263,6 +1263,9 @@ html.fx-shake #root {
   overflow: hidden;
 }
 .notice-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   background: var(--sun);
   color: var(--ink);
   border: 3px solid var(--ink);
@@ -1313,4 +1316,275 @@ html.fx-shake #root {
   color: var(--ink);
   border: 2px solid var(--ink);
   font-weight: 800;
+}
+
+/* ---- meme scenes (MemeScene.tsx): GIF-style loops; each ends on a good pose for reduced motion ---- */
+.meme {
+  display: block;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+}
+.meme g[class^='m-'],
+.meme path[class^='m-'],
+.meme rect[class^='m-'],
+.meme ellipse[class^='m-'],
+.meme circle[class^='m-'],
+.meme text[class^='m-'] {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.meme-cap {
+  font-family: Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Black', sans-serif;
+  font-weight: 900;
+  fill: #fff;
+  stroke: #000;
+  stroke-width: 4px;
+  paint-order: stroke;
+  stroke-linejoin: round;
+  letter-spacing: 0.02em;
+}
+.meme-label {
+  font-family: Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Black', sans-serif;
+  font-weight: 900;
+  fill: var(--ink);
+}
+/* a GIF never sits perfectly still */
+.m-jitter {
+  animation: m-jitter 0.9s steps(3) infinite both;
+}
+@keyframes m-jitter {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  33% {
+    transform: translate(0.6px, -0.4px);
+  }
+  66% {
+    transform: translate(-0.5px, 0.3px);
+  }
+}
+.m-turn {
+  transform-origin: 50% 90% !important;
+  animation: m-turn 2.4s ease-in-out infinite both;
+}
+@keyframes m-turn {
+  0%,
+  20% {
+    transform: rotate(-6deg);
+  }
+  45%,
+  100% {
+    transform: rotate(9deg) translateX(3px);
+  }
+}
+.m-glow {
+  animation: m-glow 1.2s ease-in-out infinite alternate both;
+}
+@keyframes m-glow {
+  from {
+    opacity: 0.75;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+.m-halo {
+  animation: m-halo 1.4s ease-in-out infinite alternate both;
+}
+@keyframes m-halo {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1.04);
+  }
+}
+.m-flicker {
+  transform-origin: 50% 100% !important;
+  animation: m-flicker 0.45s steps(2) infinite alternate both;
+}
+@keyframes m-flicker {
+  from {
+    transform: scaleY(0.85) skewX(-4deg);
+  }
+  to {
+    transform: scaleY(1.08) skewX(4deg);
+  }
+}
+.m-drift {
+  animation: m-drift 3s ease-in-out infinite alternate both;
+}
+@keyframes m-drift {
+  from {
+    transform: translateX(-6px);
+  }
+  to {
+    transform: translateX(6px);
+  }
+}
+.m-zoomin {
+  animation: m-zoomin 2.6s ease-in infinite both;
+}
+@keyframes m-zoomin {
+  0% {
+    transform: scale(1);
+  }
+  80%,
+  100% {
+    transform: scale(1.18);
+  }
+}
+.m-blink {
+  animation: m-blink 1s steps(2) infinite both;
+}
+@keyframes m-blink {
+  0% {
+    opacity: 0.15;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.m-dramatic {
+  animation: m-dramatic 2.4s steps(1) infinite both;
+}
+@keyframes m-dramatic {
+  0% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.22);
+  }
+  60%,
+  100% {
+    transform: scale(1.48);
+  }
+}
+.m-frame-a {
+  animation: m-frame-a 1.6s steps(1) infinite both;
+}
+.m-frame-b {
+  animation: m-frame-b 1.6s steps(1) infinite both;
+}
+@keyframes m-frame-a {
+  0% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes m-frame-b {
+  0% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+.m-scroll {
+  animation: m-scroll 1.4s steps(4) infinite both;
+}
+@keyframes m-scroll {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-104px);
+  }
+}
+.m-sneak {
+  animation: m-sneak 2.8s ease-in-out infinite both;
+}
+@keyframes m-sneak {
+  0% {
+    transform: translate(-70px, 0);
+  }
+  25% {
+    transform: translate(-35px, -6px);
+  }
+  50% {
+    transform: translate(0, 0);
+  }
+  75%,
+  100% {
+    transform: translate(20px, -4px);
+  }
+}
+.m-notes {
+  animation: m-notes 1.6s ease-out infinite both;
+}
+@keyframes m-notes {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  50%,
+  100% {
+    opacity: 1;
+    transform: translateY(-6px);
+  }
+}
+.m-panel {
+  animation: m-panel 2.6s ease-out infinite both;
+}
+@keyframes m-panel {
+  0%,
+  35% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  50%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.m-alarm {
+  animation: m-alarm 0.7s steps(2) infinite both;
+}
+@keyframes m-alarm {
+  0% {
+    fill: #7a0f1c;
+  }
+  100% {
+    fill: #d62839;
+  }
+}
+.m-shake {
+  animation: m-shake 0.35s steps(2) infinite both;
+}
+@keyframes m-shake {
+  0% {
+    transform: translate(-2px, 1px) rotate(-2deg);
+  }
+  100% {
+    transform: translate(2px, -1px) rotate(2deg);
+  }
+}
+.m-float {
+  animation: m-float 2.2s ease-in-out infinite alternate both;
+}
+@keyframes m-float {
+  from {
+    transform: translateY(6px) rotate(-3deg);
+  }
+  to {
+    transform: translateY(-6px) rotate(3deg);
+  }
+}
+
+.notice-meme {
+  flex: none;
+}
+.notice-meme .meme {
+  border-width: 2px;
+  border-radius: 8px;
 }

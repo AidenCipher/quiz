@@ -11,6 +11,7 @@ import { Avatar } from './Avatar';
 import { Hoot } from './Hoot';
 import { CalloutFx, CalloutSticker } from './CalloutSticker';
 import { LobbyRoast } from './LobbyRoast';
+import { MemeScene } from './MemeScene';
 import { EyeBadge, SuspectRow } from './Detective';
 
 /* ------------------------------------------------------------------ */
@@ -770,19 +771,22 @@ function SuspectPanel({ placement, narrow = false }: { placement: 'band' | 'floa
   const drop = useGame((s) => s.dropSuspect);
   const avatarOf = (id: string) => roster.find((p) => p.id === id)?.avatar ?? 'f0-s0-e0-m0-a0-b0';
   // Long enough to read a two-line joke from the back of a room.
+  // One card at a time (a queue), so each joke and scene is big enough to read; when many are waiting, each
+  // shows for a shorter time so the queue keeps up.
   const DURATION = { minor: 4500, moderate: 5500, major: 6500, removed: 4000 } as const;
-  const shown = suspects.slice(0, 2);
+  const shown = suspects.slice(0, 1);
   const more = suspects.length - shown.length;
+  const pace = more >= 3 ? 0.5 : more >= 1 ? 0.75 : 1;
   const flaggedKey = shown.map((s) => s.key).join('|');
   useEffect(() => {
-    const timers = shown.map((s) => setTimeout(() => drop(s.key), DURATION[s.flag.severity]));
+    const timers = shown.map((s) => setTimeout(() => drop(s.key), DURATION[s.flag.severity] * pace));
     const fresh = shown.filter((s) => !announced.has(s.key));
     fresh.forEach((s) => announced.add(s.key));
     if (fresh.some((s) => s.flag.severity !== 'removed')) sfx.flag();
     return () => timers.forEach(clearTimeout);
   }, [flaggedKey]);
   if (!shown.length) return null;
-  const width = narrow ? 660 : 820;
+  const width = narrow ? 660 : 1120;
   return (
     <div
       data-testid="suspects"
@@ -801,9 +805,18 @@ function SuspectPanel({ placement, narrow = false }: { placement: 'band' | 'floa
         <SuspectRow
           key={s.key}
           suspect={s}
-          big={shown.length === 1 && !narrow}
+          big={!narrow}
+          media={
+            'quip' in s.flag && s.flag.quip?.meme ? (
+              <MemeScene id={s.flag.quip.meme} width={narrow ? 180 : 300} />
+            ) : undefined
+          }
           avatar={
-            <Avatar code={avatarOf(s.flag.playerId)} size={shown.length === 1 && !narrow ? 96 : 78} rounded={18} />
+            <Avatar
+              code={avatarOf(s.flag.playerId)}
+              size={'quip' in s.flag && s.flag.quip?.meme ? (narrow ? 48 : 58) : narrow ? 78 : 96}
+              rounded={14}
+            />
           }
         />
       ))}

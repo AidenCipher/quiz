@@ -86,7 +86,7 @@ export function SuspectRow({
   suspect: Suspect;
   avatar: React.ReactNode;
   big?: boolean;
-  /** Shown in the left slot instead of the owl (reserved for reaction images). */
+  /** Shown in the left slot instead of the owl: the animated meme scene. The face then sits beside the name. */
   media?: React.ReactNode;
 }) {
   const sev = suspect.flag.severity;
@@ -111,17 +111,30 @@ export function SuspectRow({
         gap: 18 * k,
       }}
     >
-      <div className={`det-${sev}`} style={{ flex: 'none', width: 140 * k, display: 'grid', placeItems: 'center' }}>
+      <div
+        className={media ? undefined : `det-${sev}`}
+        style={{ flex: 'none', width: media ? (big ? 300 : 180) : 140 * k, display: 'grid', placeItems: 'center' }}
+      >
         {media ?? <Owl severity={sev} size={140 * k} />}
       </div>
-      <div
-        className={`relative rounded-2xl ${OUTLINE[sev]} ${sev === 'removed' ? 'det-removed' : ''}`}
-        style={{ background: '#fff', padding: 6, flex: 'none' }}
-      >
-        {avatar}
-      </div>
+      {!media && (
+        <div
+          className={`relative rounded-2xl ${OUTLINE[sev]} ${sev === 'removed' ? 'det-removed' : ''}`}
+          style={{ background: '#fff', padding: 6, flex: 'none' }}
+        >
+          {avatar}
+        </div>
+      )}
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 14 * k, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 * k, flexWrap: 'wrap' }}>
+          {media && (
+            <div
+              className={`relative rounded-2xl ${OUTLINE[sev]}`}
+              style={{ background: '#fff', padding: 4, flex: 'none' }}
+            >
+              {avatar}
+            </div>
+          )}
           <span
             className="display"
             style={{ fontSize: 46 * k, fontWeight: 800, lineHeight: 1.05, overflowWrap: 'anywhere' }}

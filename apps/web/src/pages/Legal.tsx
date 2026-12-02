@@ -413,7 +413,9 @@ export function Credits() {
       <p>
         The avatar parts, the detective owl, the shapes and every icon are original artwork made for {site.name} and
         drawn as SVG in the source code. We use no stock photos, no third-party illustrations and no emoji images (emoji
-        are drawn by your device's own font).
+        are drawn by your device's own font). The animated "meme" scenes shown when someone is flagged are new drawings
+        of Hoot, our owl, in the style of well-known meme formats; no meme image, film still or character is copied, and
+        captions use your device's own fonts.
       </p>
       <p>
         Images that hosts add to their own questions belong to the host, who must only upload images they have the right

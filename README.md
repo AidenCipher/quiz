@@ -55,7 +55,10 @@ Hosts can turn all of this off in **Game settings → Funny call-outs**.
 
 Once half the time has gone, a type-the-answer question shows the first letter of each word and the length (“M _ _ _ _ _”) on the big screen and phones.
 The server sends it only at half time, so phones still get nothing about the answer up front. Turn it off in **Game settings → Hint at half time**.
-The line banks are in `packages/shared/src/callouts.ts` with tests.
+The line banks are in `packages/shared/src/callouts.ts` with tests. Every flag comes with an animated, GIF-style scene of
+Hoot in a well-known meme format (Distracted Boyfriend, This Is Fine, Caught in 4K, dramatic zoom, side-eye, Drake-style
+two-panel, emergency meeting, doomscrolling, sneaking, ghosted). They are original SVG drawings with Impact-style captions
+(`apps/web/src/components/MemeScene.tsx`): no copied images and no third-party GIF requests.
 
 ## Weak connections
 

@@ -230,6 +230,15 @@ describe('lobbyCallout', () => {
 });
 
 describe('flagCallout', () => {
+  it('pairs every flag line with an animated meme scene, and nothing else gets one', () => {
+    for (const { kind, line } of ALL_LINES) {
+      if (kind === 'flag') expect(line.meme, line.text).toBeTruthy();
+      else expect(line.meme, line.text).toBeUndefined();
+    }
+    for (const sev of ['minor', 'moderate', 'major'] as const) {
+      for (let i = 0; i < 12; i++) expect(flagCallout(sev, 'Riya', 'p', `f${i}`).meme).toBeTruthy();
+    }
+  });
   it('has lines for every severity and names the player', () => {
     for (const s of ['minor', 'moderate', 'major'] as const) {
       const c = flagCallout(s, 'Riya', 'p1', 'f0');

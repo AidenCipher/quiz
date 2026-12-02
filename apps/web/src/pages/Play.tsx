@@ -1,7 +1,7 @@
 import { HEARTBEAT_MS, SHAPES, SHAPE_LETTERS } from '@quiz/shared/constants';
 import { encodeAvatar, parseAvatar, randomAvatar, type AvatarParts, DEFAULT_AVATAR } from '@quiz/shared/avatar';
 import type { FlagInfo } from '@quiz/shared/protocol';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Avatar, AvatarBuilder } from '../components/Avatar';
 import { LOCK_IN_QUIPS } from '@quiz/shared/callouts';
@@ -27,6 +27,9 @@ import type { Notice } from '../lib/reduce';
 import { useGame } from '../lib/store';
 import { useDialog } from '../lib/useDialog';
 import { acquireWakeLock, releaseWakeLock } from '../lib/wakelock';
+
+// Meme scenes only show when someone is flagged, so they load on demand (the phone bundle stays small).
+const MemeScene = lazy(() => import('../components/MemeScene'));
 
 type Gate = 'checking' | 'form' | 'playing' | 'missing' | 'locked';
 
@@ -274,19 +277,28 @@ function NoticeStrip({ notices, reserve }: { notices: Notice[]; reserve: boolean
   const extra = notices.length - 1;
   if (!n && !reserve) return null;
   return (
-    <div aria-live="polite" className="notice-strip" style={{ height: reserve ? 76 : undefined }}>
+    <div aria-live="polite" className="notice-strip" style={{ height: reserve ? 84 : undefined }}>
       {n && (
         <div key={n.id} className="notice-card">
-          <div style={{ fontWeight: 800, fontSize: 17 }}>
-            {n.text}
-            {extra > 0 && <span className="notice-more"> +{extra} more</span>}
-          </div>
-          {n.quip && (
-            <div className="notice-quip" data-testid="flag-quip">
-              <span aria-hidden="true">{n.quip.emoji} </span>
-              {n.quip.text}
-            </div>
+          {n.quip?.meme && (
+            <Suspense fallback={null}>
+              <div className="notice-meme">
+                <MemeScene id={n.quip.meme} width={64} />
+              </div>
+            </Suspense>
           )}
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontWeight: 800, fontSize: 16 }}>
+              {n.text}
+              {extra > 0 && <span className="notice-more"> +{extra} more</span>}
+            </div>
+            {n.quip && (
+              <div className="notice-quip" data-testid="flag-quip">
+                <span aria-hidden="true">{n.quip.emoji} </span>
+                {n.quip.text}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

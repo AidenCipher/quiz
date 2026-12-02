@@ -93,13 +93,21 @@ test('a flag card sits in the empty band on the big screen and never covers the 
   await setHidden(asha.page, false);
 
   await expect(game.page.getByTestId('suspects')).toContainText('Asha');
+  await expect(game.page.locator('[data-testid=suspects] svg.meme')).toBeVisible(); // the animated meme scene
   expect(await overlaps(game.page, '[data-testid=suspects]', '.tile')).toBe(false);
   await game.page.waitForTimeout(900); // let the card finish popping in
   await shot(game.page, 'flag-stage');
 
   await expect(bilal.page.getByText('👀 Asha was flagged')).toBeVisible();
+  await expect(bilal.page.locator('.notice-card svg.meme')).toBeVisible(); // a thumbnail of the same scene
   expect(await overlaps(bilal.page, '.notice-card', 'button[aria-label^="Option"], [role=timer]')).toBe(false);
   expect(await tileTop(bilal.page)).toBe(before); // the tiles did not move under a finger
+  const fits = await bilal.page.evaluate(() => {
+    const card = document.querySelector('.notice-card')!.getBoundingClientRect();
+    const strip = document.querySelector('.notice-strip')!.getBoundingClientRect();
+    return card.bottom <= strip.bottom + 1;
+  });
+  expect(fits).toBe(true); // the notice is not clipped by its strip
   await shot(bilal.page, 'flag-phone');
   await Promise.all([game.context, ...players.map((p) => p.context)].map((c) => c.close()));
 });

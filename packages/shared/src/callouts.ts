@@ -4,7 +4,8 @@
  *
  * Rules for every line in the bank: kind to the person, about the answer (never about intelligence, looks or
  * background), no swearing, no real people. Memes and vines are named or alluded to in our own words; no clips,
- * images or song lyrics are reproduced.
+ * images or song lyrics are reproduced. Flag lines come with an original animated Hoot scene in the style of a meme
+ * format (see `MemeId`), drawn for this app.
  */
 
 export type CalloutKind = 'wrong' | 'none' | 'fast' | 'streak' | 'allCorrect' | 'allWrong' | 'flag' | 'lobby';
@@ -20,9 +21,27 @@ export interface Callout {
   /** The meme or vine it nods to, shown as a small tag. */
   ref?: string;
   fx?: CalloutFx;
+  /** An animated meme-format scene starring Hoot (original drawing), shown with flag cards. */
+  meme?: MemeId;
   playerId?: string;
   nickname?: string;
 }
+
+/**
+ * Original animated scenes in the style of well-known meme formats, starring Hoot. The formats are recreated as new
+ * drawings; no meme image, still or character is copied.
+ */
+export type MemeId =
+  | 'distracted'
+  | 'thisisfine'
+  | 'caught4k'
+  | 'dramatic'
+  | 'sideeye'
+  | 'doomscroll'
+  | 'sneak'
+  | 'drake'
+  | 'emergency'
+  | 'ghost';
 
 interface Line {
   text: string;
@@ -30,7 +49,10 @@ interface Line {
   mood: CalloutMood;
   ref?: string;
   fx?: CalloutFx;
+  meme?: MemeId;
 }
+
+const withMeme = (line: Line, meme: MemeId): Line => ({ ...line, meme });
 
 const l = (text: string, emoji: string, mood: CalloutMood, ref?: string, fx?: CalloutFx): Line => ({
   text,
@@ -319,27 +341,51 @@ const lobby: Line[] = [
 
 const flagBySeverity: Record<'minor' | 'moderate' | 'major', Line[]> = {
   minor: [
-    l('Distracted Boyfriend, but the quiz is {name}’s other tab.', '👀', 'sideeye', 'Meme: Distracted Boyfriend'),
-    l('{name} looked away for a second… we saw that.', '👀', 'sideeye'),
-    l('{name} checked Instagram for one second. We can tell.', '📱', 'sideeye', 'Insta: Doomscrolling'),
-    l('{name} had a Reels emergency. It was brief.', '🎞️', 'sideeye', 'Insta: Reels'),
-    l('Quick tab hop from {name}. Fast, but not fast enough.', '🐇', 'sideeye'),
+    withMeme(
+      l('Distracted Boyfriend, but the quiz is {name}’s other tab.', '👀', 'sideeye', 'Meme: Distracted Boyfriend'),
+      'distracted',
+    ),
+    withMeme(l('{name} looked away for a second… we saw that.', '👀', 'sideeye', 'Meme: Side-eye'), 'sideeye'),
+    withMeme(
+      l('{name} checked Instagram for one second. We can tell.', '📱', 'sideeye', 'Insta: Doomscrolling'),
+      'doomscroll',
+    ),
+    withMeme(l('{name} had a Reels emergency. It was brief.', '🎞️', 'sideeye', 'Insta: Reels'), 'doomscroll'),
+    withMeme(l('Quick tab hop from {name}. Fast, but not fast enough.', '🐇', 'sideeye'), 'sneak'),
   ],
   moderate: [
-    l('Sir, this is a quiz. {name} left the tab.', '🫡', 'sideeye'),
-    l('{name} was acting sus.', '📮', 'sideeye', 'Meme: Sus'),
-    l('{name}: not very demure, not very mindful. Left the tab.', '🧘', 'sideeye', 'Trend: Very demure'),
-    l('{name} is in their ghost era. Out of the quiz, that is.', '👻', 'sideeye', 'Slang: Ghosted'),
-    l('That tab switch is giving “I have a secret,” {name}.', '🤫', 'sideeye', 'Slang: It’s giving'),
-    l('{name} is the impostor in the other tab.', '🚨', 'sideeye', 'Gaming: Among Us'),
+    withMeme(l('Sir, this is a quiz. {name} left the tab.', '🫡', 'sideeye', 'Meme: Drake format'), 'drake'),
+    withMeme(l('{name} was acting sus.', '📮', 'sideeye', 'Meme: Sus'), 'emergency'),
+    withMeme(
+      l('{name}: not very demure, not very mindful. Left the tab.', '🧘', 'sideeye', 'Trend: Very demure'),
+      'sneak',
+    ),
+    withMeme(l('{name} is in their ghost era. Out of the quiz, that is.', '👻', 'sideeye', 'Slang: Ghosted'), 'ghost'),
+    withMeme(
+      l('That tab switch is giving “I have a secret,” {name}.', '🤫', 'sideeye', 'Slang: It’s giving'),
+      'sideeye',
+    ),
+    withMeme(l('{name} is the impostor in the other tab.', '🚨', 'sideeye', 'Gaming: Among Us'), 'emergency'),
   ],
   major: [
-    l('Caught in 4K: {name}!', '📸', 'shock', 'Meme: Caught in 4K', 'boom'),
-    l('{name} has the whole room’s full attention. Congratulations?', '🔦', 'shock', undefined, 'boom'),
-    l('Busted! {name} just got ratio’d by the anti-cheat.', '🚔', 'shock', 'Meme: Ratio', 'boom'),
-    l('{name}: “It wasn’t me.” The logs: “It was.”', '📜', 'shock', undefined, 'boom'),
-    l('Plot twist: {name} was the impostor all along.', '🚨', 'shock', 'Gaming: Among Us', 'boom'),
-    l('The Detective Owl has entered the chat. {name} has left the building.', '🕵️', 'shock', undefined, 'boom'),
+    withMeme(l('Caught in 4K: {name}!', '📸', 'shock', 'Meme: Caught in 4K', 'boom'), 'caught4k'),
+    withMeme(
+      l('{name} has the whole room’s full attention. Congratulations?', '🔦', 'shock', 'Meme: Dramatic zoom', 'boom'),
+      'dramatic',
+    ),
+    withMeme(l('Busted! {name} just got ratio’d by the anti-cheat.', '🚔', 'shock', 'Meme: Ratio', 'boom'), 'caught4k'),
+    withMeme(
+      l('{name}: “It wasn’t me.” The logs: “It was.”', '📜', 'shock', 'Meme: This Is Fine', 'boom'),
+      'thisisfine',
+    ),
+    withMeme(
+      l('Plot twist: {name} was the impostor all along.', '🚨', 'shock', 'Gaming: Among Us', 'boom'),
+      'emergency',
+    ),
+    withMeme(
+      l('The Detective Owl has entered the chat. {name} has left the building.', '🕵️', 'shock', undefined, 'boom'),
+      'caught4k',
+    ),
   ],
 };
 
@@ -422,6 +468,7 @@ function make(
     text: fill(line.text, vars),
     ref: line.ref,
     fx: line.fx,
+    meme: line.meme,
     playerId: vars.playerId,
     nickname: vars.name,
   };
